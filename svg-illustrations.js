@@ -606,37 +606,55 @@ const SVG_ART = (() => {
     </g>
   `;
 
-  const pictureProblemSvg = (id) => {
+  const pictureProblemSvg = (id, n1, n2) => {
+    // Nếu n1, n2 không có, dùng mặc định của đề gốc
+    const c1 = n1 !== undefined ? n1 : 0;
+    const c2 = n2 !== undefined ? n2 : 0;
+
     if (id === 'pic1') {
-      // 3 birds on branch + 2 birds flying in
-      return `<svg viewBox="0 0 280 145" width="280" height="145" aria-label="3 con chim đậu trên cành và 2 con chim bay tới">
+      // Chim đậu + Chim bay tới (Phép cộng)
+      const count1 = n1 ?? 3;
+      const count2 = n2 ?? 2;
+      const birds1 = [
+        [40, 56, '#fde047', '#38bdf8'], [75, 86, '#fb923c', '#38bdf8'], [125, 98, '#fde047', '#38bdf8'],
+        [100, 65, '#fb923c', '#38bdf8'], [160, 85, '#fde047', '#38bdf8'], [60, 105, '#fb923c', '#38bdf8']
+      ].slice(0, count1);
+      const birds2 = [
+        [178, 36], [228, 52], [245, 25], [195, 15]
+      ].slice(0, count2);
+
+      return `<svg viewBox="0 0 280 145" width="280" height="145" aria-label="Chim đậu và bay tới">
         <path d="M15,72 Q90,112 185,115" fill="none" stroke="#78350f" stroke-width="6" stroke-linecap="round"/>
-        ${picBird(40, 56, '#fde047', '#38bdf8', false)}
-        ${picBird(75, 86, '#fb923c', '#38bdf8', false)}
-        ${picBird(125, 98, '#fde047', '#38bdf8', false)}
-        <path d="M235,34 Q212,48 195,58" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
-        ${picBird(178, 36, '#fbbf24', '#22d3ee', true)}
-        ${picBird(228, 52, '#fbbf24', '#22d3ee', true)}
+        ${birds1.map(b => picBird(b[0], b[1], b[2], b[3], false)).join('')}
+        ${birds2.map(b => `
+          <g>
+            <path d="M${b[0]+50},${b[1]-15} Q${b[0]+25},${b[1]-5} ${b[0]+15},${b[1]+5}" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+            ${picBird(b[0], b[1], '#fbbf24', '#22d3ee', true)}
+          </g>`).join('')}
       </svg>`;
     }
     if (id === 'pic2') {
-      // 4 birds on branch, 2 birds flying away (6 - 2 = 4)
-      return `<svg viewBox="0 0 280 145" width="280" height="145" aria-label="Trên cành có 6 con chim, 2 con bay đi, còn 4 con">
+      // Chim trên cành bay đi (Phép trừ)
+      const countStay = n1 ?? 4;
+      const countAway = n2 ?? 2;
+      const stayPos = [[80, 62], [145, 76], [56, 108], [132, 102], [180, 115], [30, 90]].slice(0, countStay);
+      const awayPos = [[155, 22], [220, 20], [110, 15], [40, 25]].slice(0, countAway);
+
+      return `<svg viewBox="0 0 280 145" width="280" height="145" aria-label="Chim bay đi">
         <path d="M18,125 Q130,96 255,130" fill="none" stroke="#0284c7" stroke-width="4" stroke-linecap="round"/>
         <path d="M40,60 L210,122" fill="none" stroke="#0284c7" stroke-width="3.5" stroke-linecap="round"/>
-        ${picBird(80, 62, '#ffffff', '#e2e8f0', false)}
-        ${picBird(145, 76, '#ffffff', '#e2e8f0', false)}
-        ${picBird(56, 108, '#ffffff', '#e2e8f0', false)}
-        ${picBird(132, 102, '#ffffff', '#e2e8f0', false)}
-        <!-- flying away arrow arcs -->
-        <path d="M168,60 Q188,42 198,26" fill="none" stroke="#0284c7" stroke-width="1.8"/>
-        <path d="M182,66 Q202,48 214,32" fill="none" stroke="#0284c7" stroke-width="1.8"/>
-        ${picBird(155, 22, '#ffffff', '#cbd5e1', true)}
-        ${picBird(220, 20, '#ffffff', '#cbd5e1', true)}
+        ${stayPos.map(p => picBird(p[0], p[1], '#ffffff', '#e2e8f0', false)).join('')}
+        ${awayPos.map(p => `
+          <g>
+            <path d="M${p[0]+12},${p[0]+38} Q${p[0]+32},${p[1]+20} ${p[0]+42},${p[1]+4}" fill="none" stroke="#0284c7" stroke-width="1.8"/>
+            ${picBird(p[0], p[1], '#ffffff', '#cbd5e1', true)}
+          </g>`).join('')}
       </svg>`;
     }
     if (id === 'pic3') {
-      // 4 kids playing jump rope + 2 kids running over
+      // Các bạn nhỏ (Phép cộng)
+      const count1 = n1 ?? 4;
+      const count2 = n2 ?? 2;
       const kid = (x, y, shirt, shorts) => `
         <g transform="translate(${x},${y})">
           <circle cx="0" cy="-18" r="9" fill="#fed7aa" stroke="#7c2d12" stroke-width="1.3"/>
@@ -646,34 +664,45 @@ const SVG_ART = (() => {
           <line x1="-3" y1="19" x2="-4" y2="30" stroke="#7c2d12" stroke-width="2.5"/>
           <line x1="3" y1="19" x2="5" y2="30" stroke="#7c2d12" stroke-width="2.5"/>
         </g>`;
-      return `<svg viewBox="0 0 290 140" width="290" height="140" aria-label="4 bạn đang chơi nhảy dây, 2 bạn chạy tới cùng chơi">
+      const kids1 = [
+        [28, 86, '#ef4444', '#60a5fa'], [68, 72, '#ffffff', '#38bdf8'],
+        [108, 74, '#f472b6', '#db2777'], [146, 86, '#84cc16', '#ca8a04'],
+        [110, 110, '#facc15', '#f97316']
+      ].slice(0, count1);
+      const kids2 = [
+        [218, 56, '#38bdf8', '#22c55e'], [262, 46, '#facc15', '#f97316'], [230, 95, '#ef4444', '#60a5fa']
+      ].slice(0, count2);
+
+      return `<svg viewBox="0 0 290 140" width="290" height="140" aria-label="Các bạn đang chơi">
         <rect x="4" y="34" width="282" height="100" rx="14" fill="#ecfccb"/>
-        <path d="M36,88 Q90,126 142,88" fill="none" stroke="#475569" stroke-width="2"/>
-        ${kid(28, 86, '#ef4444', '#60a5fa')}
-        ${kid(68, 72, '#ffffff', '#38bdf8')}
-        ${kid(108, 74, '#f472b6', '#db2777')}
-        ${kid(146, 86, '#84cc16', '#ca8a04')}
-        ${kid(218, 56, '#38bdf8', '#22c55e')}
-        ${kid(262, 46, '#facc15', '#f97316')}
+        ${kids1.map(k => kid(k[0], k[1], k[2], k[3])).join('')}
+        ${kids2.map(k => kid(k[0], k[1], k[2], k[3])).join('')}
       </svg>`;
     }
     if (id === 'pic4') {
-      // 2 frogs on lily pad + 1 frog jumping away (3 - 1 = 2)
-      return `<svg viewBox="0 0 280 145" width="280" height="145" aria-label="3 con ếch, 1 con nhảy đi">
+      // Ếch nhảy đi (Phép trừ)
+      const countStay = n1 ?? 2;
+      const countAway = n2 ?? 1;
+      const frogsStay = [[98, 92], [142, 96], [60, 100], [180, 105]].slice(0, countStay);
+      const frogsAway = [[214, 42], [240, 70], [40, 40]].slice(0, countAway);
+
+      return `<svg viewBox="0 0 280 145" width="280" height="145" aria-label="Ếch nhảy đi">
         <rect x="0" y="0" width="280" height="145" rx="12" fill="#fcd34d"/>
         <circle cx="140" cy="72" r="64" fill="#ffffff"/>
-        <ellipse cx="122" cy="116" rx="54" ry="18" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
-        ${frogIcon(98, 92)}
-        ${frogIcon(142, 96)}
-        <g transform="translate(214,42) rotate(-25)">
-          <ellipse cx="0" cy="0" rx="12" ry="9" fill="#06b6d4" stroke="#164e63" stroke-width="1.4"/>
-          <circle cx="-4" cy="-9" r="3" fill="#ffffff"/><circle cx="4" cy="-9" r="3" fill="#ffffff"/>
-          <path d="M-8,6 L-18,16 M-4,8 L-12,18" stroke="#06b6d4" stroke-width="3" stroke-linecap="round"/>
-        </g>
+        <ellipse cx="122" cy="116" rx="74" ry="24" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+        ${frogsStay.map(f => frogIcon(f[0], f[1])).join('')}
+        ${frogsAway.map(f => `
+          <g transform="translate(${f[0]},${f[1]}) rotate(-25)">
+            <ellipse cx="0" cy="0" rx="12" ry="9" fill="#06b6d4" stroke="#164e63" stroke-width="1.4"/>
+            <circle cx="-4" cy="-9" r="3" fill="#ffffff"/><circle cx="4" cy="-9" r="3" fill="#ffffff"/>
+            <path d="M-8,6 L-18,16 M-4,8 L-12,18" stroke="#06b6d4" stroke-width="3" stroke-linecap="round"/>
+          </g>`).join('')}
       </svg>`;
     }
     if (id === 'pic5') {
-      // 5 pigs on left + 2 pigs on right
+      // Lợn trái + Lợn phải (Phép cộng)
+      const count1 = n1 ?? 5;
+      const count2 = n2 ?? 2;
       const pig = (x, y) => `
         <g transform="translate(${x},${y})">
           <ellipse cx="0" cy="4" rx="16" ry="12" fill="#fbcfe8" stroke="#be185d" stroke-width="1.4"/>
@@ -681,23 +710,23 @@ const SVG_ART = (() => {
           <ellipse cx="16" cy="-2" rx="4.5" ry="3.2" fill="#f472b6" stroke="#be185d" stroke-width="1"/>
           <circle cx="11" cy="-6" r="1.4" fill="#0f172a"/>
         </g>`;
-      return `<svg viewBox="0 0 280 140" width="280" height="140" aria-label="5 chú lợn bên trái và 2 chú lợn bên phải">
-        ${pig(52, 36)} ${pig(110, 36)}
-        ${pig(36, 94)} ${pig(86, 94)} ${pig(138, 94)}
-        ${pig(208, 46)} ${pig(236, 92)}
+      const pos1 = [[52, 36], [110, 36], [36, 94], [86, 94], [138, 94], [30, 40]].slice(0, count1);
+      const pos2 = [[208, 46], [236, 92], [245, 30], [200, 110]].slice(0, count2);
+      return `<svg viewBox="0 0 280 140" width="280" height="140" aria-label="Đàn lợn">
+        ${pos1.map(p => pig(p[0], p[1])).join('')}
+        ${pos2.map(p => pig(p[0], p[1])).join('')}
       </svg>`;
     }
-    // pic6: 3 birds sitting on branch + 5 birds flying away (8 - 5 = 3)
-    return `<svg viewBox="0 0 280 145" width="280" height="145" aria-label="Có 8 con chim, 5 con bay đi, còn 3 con đậu trên cành">
+    // pic6: Chim đậu và bay đi (Phép trừ)
+    const countStay = n1 ?? 3;
+    const countAway = n2 ?? 5;
+    const sPos = [[156, 106, '#fde047', '#f59e0b'], [198, 106, '#fbcfe8', '#f472b6'], [238, 106, '#a5f3fc', '#38bdf8'], [120, 106, '#ffffff', '#cbd5e1']].slice(0, countStay);
+    const aPos = [[26, 48, '#fda4af', '#fb7185'], [66, 30, '#bae6fd', '#0284c7'], [116, 26, '#e9d5ff', '#a855f7'], [118, 62, '#bef264', '#65a30d'], [66, 86, '#fdba74', '#ea580c'], [30, 20, '#ffffff', '#000000']].slice(0, countAway);
+
+    return `<svg viewBox="0 0 280 145" width="280" height="145" aria-label="Chim bay đi">
       <line x1="18" y1="122" x2="265" y2="122" stroke="#92400e" stroke-width="7" stroke-linecap="round"/>
-      ${picBird(156, 106, '#fde047', '#f59e0b', false)}
-      ${picBird(198, 106, '#fbcfe8', '#f472b6', false)}
-      ${picBird(238, 106, '#a5f3fc', '#38bdf8', false)}
-      ${picBird(26, 48, '#fda4af', '#fb7185', true)}
-      ${picBird(66, 30, '#bae6fd', '#0284c7', true)}
-      ${picBird(116, 26, '#e9d5ff', '#a855f7', true)}
-      ${picBird(118, 62, '#bef264', '#65a30d', true)}
-      ${picBird(66, 86, '#fdba74', '#ea580c', true)}
+      ${sPos.map(p => picBird(p[0], p[1], p[2], p[3], false)).join('')}
+      ${aPos.map(p => picBird(p[0], p[1], p[2], p[3], true)).join('')}
     </svg>`;
   };
 

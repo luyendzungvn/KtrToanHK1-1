@@ -1,5 +1,19 @@
 (() => {
-  const STORAGE_KEY = 'tdn_math_exam_v1';
+  const STORAGE_PREFIX = 'tdn_math_exam_v1_';
+  const CURRENT_SET_KEY = 'tdn_math_exam_current_set';
+
+  const SET_LABELS = {
+    set1: 'Đề 1 (Đề gốc)',
+    set2: 'Đề 2',
+    set3: 'Đề 3',
+    set4: 'Đề 4',
+    set5: 'Đề 5',
+    set6: 'Đề 6',
+  };
+
+  function getStorageKey() {
+    return STORAGE_PREFIX + state.currentSet;
+  }
 
   const state = {
     mode: 'practice', // 'practice' | 'exam'
@@ -9,6 +23,7 @@
     elapsedSeconds: 0,
     studentName: '',
     studentClass: '',
+    currentSet: 'set1',
     answers: {
       mcq: {},         // { p1_q1: 'D', p3_geo2: 'B' }
       inputs: {},      // { key: '5' }
@@ -71,13 +86,18 @@
   // --- Persistence ---
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(CURRENT_SET_KEY, state.currentSet);
+      localStorage.setItem(getStorageKey(), JSON.stringify(state));
     } catch (_) {}
   }
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const rawSet = localStorage.getItem(CURRENT_SET_KEY);
+      if (rawSet && SET_LABELS[rawSet]) {
+        state.currentSet = rawSet;
+      }
+      const raw = localStorage.getItem(getStorageKey());
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
@@ -100,6 +120,25 @@
         );
       }
     } catch (_) {}
+  }
+
+  function resetAnswersForCurrentSet() {
+    state.answers = {
+      mcq: {},
+      inputs: {},
+      matches: {},
+      geo1: {},
+      ex12: [
+        { a: '', b: '', c: '' },
+        { a: '', b: '', c: '' },
+        { a: '', b: '', c: '' },
+        { a: '', b: '', c: '' },
+      ],
+      picProblems: {},
+    };
+    state.checkedExercises = {};
+    state.submitted = false;
+    state.elapsedSeconds = 0;
   }
 
   // --- Timer ---
@@ -189,7 +228,8 @@
     const container = document.getElementById('part1Container');
     container.innerHTML = '';
 
-    EXAM_DATA.part1.forEach((q) => {
+    const part1 = EXAM_SETS[state.currentSet].part1;
+    part1.forEach((q) => {
       const card = el('article', 'q-card');
       card.id = `card_${q.id}`;
 
@@ -226,7 +266,6 @@
         }
 
         btn.addEventListener('click', () => {
-          if (state.submitted) return;
           state.answers.mcq[q.id] = opt.key;
           saveState();
           refreshMcqCard(q);
@@ -249,7 +288,7 @@
     const card = document.getElementById(`card_${q.id}`);
     if (!card) return;
     const chosen = state.answers.mcq[q.id];
-    const showFeedback = state.submitted || (state.mode === 'practice' && Boolean(chosen));
+    const isAfterSubmit = state.submitted;
 
     card.classList.remove('state-correct', 'state-wrong');
     const buttons = card.querySelectorAll('.option-btn');
@@ -257,7 +296,8 @@
       const k = btn.dataset.opt;
       btn.classList.remove('selected', 'correct', 'wrong');
       if (chosen === k) btn.classList.add('selected');
-      if (showFeedback) {
+      if (isAfterSubmit) {
+        // Chỉ sau khi nộp bài mới tô màu đáp án đúng/sai
         if (k === q.answer) btn.classList.add('correct');
         else if (chosen === k && chosen !== q.answer) btn.classList.add('wrong');
       }
@@ -265,19 +305,20 @@
 
     const fbSlot = card.querySelector('.feedback-slot');
     fbSlot.innerHTML = '';
-    if (showFeedback) {
+    if (!isAfterSubmit && chosen) {
+      // Trước khi nộp: chỉ báo đúng/sai bằng lời, không tô màu, được chọn lại
       const isOk = chosen === q.answer;
-      if (chosen) card.classList.add(isOk ? 'state-correct' : 'state-wrong');
-      else if (state.submitted) card.classList.add('state-wrong');
-
+      card.classList.add(isOk ? 'state-correct' : 'state-wrong');
       const msg = el(
         'div',
         `feedback-msg ${isOk ? 'ok' : 'err'}`,
         isOk
-          ? `✓ Chính xác! ${q.explain}`
-          : `✗ ${chosen ? 'Chưa đúng.' : 'Chưa trả lời.'} Đáp án đúng là <strong>${q.answer}</strong>. ${q.explain}`
+          ? '✓ Chính xác! (bấm đáp án khác để chọn lại)'
+          : '✗ Chưa đúng. Hãy bấm đáp án khác để chọn lại nhé!'
       );
       fbSlot.appendChild(msg);
+    } else if (isAfterSubmit && !chosen) {
+      card.classList.add('state-wrong');
     }
   }
 
@@ -294,13 +335,12 @@
 
     const board = el('div', 'match-container');
     board.id = `board_${config.id}`;
-
-    const leftCol = el('div', 'match-col');
     const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svgEl.setAttribute('class', 'match-lines-svg');
     svgEl.id = `svg_${config.id}`;
     const rightCol = el('div', 'match-col');
 
+    const leftCol = el('div', 'match-col');
     config.left.forEach((item, idx) => {
       const btn = el('button', 'match-node');
       btn.type = 'button';
@@ -316,7 +356,6 @@
       }
 
       btn.addEventListener('click', () => {
-        if (state.submitted) return;
         if (activeLeftPick[config.id] === item.id) {
           delete activeLeftPick[config.id];
         } else {
@@ -341,11 +380,9 @@
       }
 
       btn.addEventListener('click', () => {
-        if (state.submitted) return;
         const pickedLeft = activeLeftPick[config.id];
         if (!pickedLeft) return;
         const map = state.answers.matches[config.id];
-        // Remove any other left pointing to this right
         Object.keys(map).forEach((lKey) => {
           if (map[lKey] === item.id) delete map[lKey];
         });
@@ -369,7 +406,6 @@
     clearBtn.style.fontSize = '0.82rem';
     clearBtn.style.padding = '5px 10px';
     clearBtn.addEventListener('click', () => {
-      if (state.submitted) return;
       state.answers.matches[config.id] = {};
       delete activeLeftPick[config.id];
       saveState();
@@ -388,7 +424,7 @@
     if (!board || !svg) return;
 
     const map = state.answers.matches[config.id] || {};
-    const showCheck = state.submitted || state.checkedExercises[config.parentExId];
+    const showCheck = state.submitted;
 
     board.querySelectorAll('.match-node').forEach((btn) => {
       btn.classList.remove('active-pick', 'paired', 'match-ok', 'match-err');
@@ -412,7 +448,6 @@
       }
     });
 
-    // Draw lines inside middle SVG
     const svgRect = svg.getBoundingClientRect();
     svg.innerHTML = '';
     if (svgRect.width === 0 || svgRect.height === 0) return;
@@ -448,11 +483,11 @@
 
   function redrawAllMatchLines() {
     [
-      EXAM_DATA.part2.ex5.matchA,
-      EXAM_DATA.part2.ex5.matchB,
-      EXAM_DATA.part2.ex10.matchRabbits,
-      EXAM_DATA.part2.ex10.matchClouds,
-      EXAM_DATA.part3.geo3.matchShapes,
+      EXAM_SETS[state.currentSet].part2.ex5.matchA,
+      EXAM_SETS[state.currentSet].part2.ex5.matchB,
+      EXAM_SETS[state.currentSet].part2.ex10.matchRabbits,
+      EXAM_SETS[state.currentSet].part2.ex10.matchClouds,
+      EXAM_SETS[state.currentSet].part3.geo3.matchShapes,
     ].forEach((cfg) => updateMatchUI(cfg));
   }
 
@@ -474,6 +509,13 @@
       redrawAllMatchLines();
       updateProgress();
     });
+    // Cho phép sửa lại: khi người dùng đổi input trong bài này, bỏ trạng thái đã kiểm tra
+    card.addEventListener('input', () => {
+      if (state.checkedExercises[exId] && !state.submitted) {
+        delete state.checkedExercises[exId];
+        clearExerciseVisualState(exId, card);
+      }
+    });
     const fbSpan = el('div', 'ex-feedback-slot');
     actionRow.appendChild(checkBtn);
     actionRow.appendChild(fbSpan);
@@ -482,11 +524,25 @@
     return { card, body };
   }
 
+  // Xóa các trạng thái đúng/sai của bài để người dùng chọn lại
+  function clearExerciseVisualState(exId, card) {
+    card.classList.remove('state-correct', 'state-wrong');
+    card.querySelectorAll('.input-ok, .input-err').forEach((n) => n.classList.remove('input-ok', 'input-err'));
+    card.querySelectorAll('.match-ok, .match-err').forEach((n) => n.classList.remove('match-ok', 'match-err'));
+    card.querySelectorAll('.correct, .wrong').forEach((n) => n.classList.remove('correct', 'wrong'));
+    const fb = card.querySelector('.ex-feedback-slot');
+    if (fb) fb.innerHTML = '';
+    card.querySelectorAll('.pic-hint').forEach((h) => (h.innerHTML = ''));
+    card.querySelectorAll('.ans-hint').forEach((n) => n.remove());
+    const cfgs = EXAM_SETS[state.currentSet];
+    redrawAllMatchLines();
+  }
+
   // --- Render Part 2 (Số học) ---
   function renderPart2() {
     const container = document.getElementById('part2Container');
     container.innerHTML = '';
-    const d = EXAM_DATA.part2;
+    const d = EXAM_SETS[state.currentSet].part2;
 
     // Bài 1: Veggies
     {
@@ -696,7 +752,7 @@
       container.appendChild(card);
     }
 
-    // Bài 12: Build 4 equations from 4, 2, 6
+    // Bài 12: Build 4 equations from numbers
     {
       const { card, body } = createExerciseCard(d.ex12.id, d.ex12.title);
       body.appendChild(el('p', 'match-helper', d.ex12.note));
@@ -727,7 +783,7 @@
       container.appendChild(card);
     }
 
-    // Bài 13: Making 5
+    // Bài 13: Making N
     {
       const { card, body } = createExerciseCard(d.ex13.id, d.ex13.title);
       const grid = el('div', 'sub-grid-4');
@@ -762,7 +818,7 @@
   function renderPart3() {
     const container = document.getElementById('part3Container');
     container.innerHTML = '';
-    const d = EXAM_DATA.part3;
+    const d = EXAM_SETS[state.currentSet].part3;
 
     // Geo 1: Shape multi-select
     {
@@ -782,7 +838,6 @@
           btn.style.flexDirection = 'column';
           btn.innerHTML = `${SVG_ART.shapeOptionSvg(o.shape, o.key)}<span class="opt-letter">${o.key}</span>`;
           btn.addEventListener('click', () => {
-            if (state.submitted) return;
             const cur = state.answers.geo1[sub.id] || [];
             if (sub.multi) {
               const i = cur.indexOf(o.key);
@@ -816,7 +871,6 @@
         btn.dataset.geo2 = letter;
         btn.innerHTML = `<span class="opt-letter">${letter}</span><span>Hình ${letter}</span>`;
         btn.addEventListener('click', () => {
-          if (state.submitted) return;
           state.answers.mcq[d.geo2.id] = letter;
           saveState();
           refreshGeo2Buttons();
@@ -863,7 +917,7 @@
       d.wordPictures.items.forEach((pic) => {
         const pCard = el('div', 'pic-card');
         pCard.dataset.picId = pic.id;
-        pCard.appendChild(el('div', 'q-illustration', SVG_ART.pictureProblemSvg(pic.id)));
+        pCard.appendChild(el('div', 'q-illustration', SVG_ART.pictureProblemSvg(pic.id, pic.n1, pic.n2)));
         pCard.appendChild(el('div', '', `<small style="color:#475569;font-weight:700;">${pic.caption}</small>`));
 
         if (!state.answers.picProblems[pic.id]) {
@@ -948,8 +1002,8 @@
   }
 
   function refreshGeo1Buttons() {
-    const subs = EXAM_DATA.part3.geo1.subQuestions;
-    const showCheck = state.submitted || state.checkedExercises[EXAM_DATA.part3.geo1.id];
+    const subs = EXAM_SETS[state.currentSet].part3.geo1.subQuestions;
+    const showCheck = state.submitted;
     subs.forEach((sub) => {
       const chosen = state.answers.geo1[sub.id] || [];
       document.querySelectorAll(`[data-geo-sub="${sub.id}"]`).forEach((btn) => {
@@ -965,9 +1019,9 @@
   }
 
   function refreshGeo2Buttons() {
-    const q = EXAM_DATA.part3.geo2;
+    const q = EXAM_SETS[state.currentSet].part3.geo2;
     const chosen = state.answers.mcq[q.id];
-    const showCheck = state.submitted || state.checkedExercises[q.id];
+    const showCheck = state.submitted;
     document.querySelectorAll('[data-geo2]').forEach((btn) => {
       const k = btn.dataset.geo2;
       btn.classList.remove('selected', 'correct', 'wrong');
@@ -996,12 +1050,9 @@
 
       const isOk = isSelect ? normVal(val) === normVal(expected) : numEq(val, expected);
       elItem.classList.remove('input-ok', 'input-err');
-      if (state.submitted || state.checkedExercises[card.id.replace('card_', '')]) {
+      // Chỉ tô màu sau khi nộp bài; trước đó chỉ đếm đúng/sai bằng lời
+      if (state.submitted) {
         elItem.classList.add(isOk ? 'input-ok' : 'input-err');
-        if (!isOk) {
-          const hint = el('span', 'ans-hint', `(${expected})`);
-          elItem.insertAdjacentElement('afterend', hint);
-        }
       }
       if (isOk) correct += 1;
     });
@@ -1030,13 +1081,15 @@
 
     let stats = { total: 0, correct: 0, answered: 0 };
 
+    const currentSet = state.currentSet;
+
     if (exId === 'p2_ex5') {
-      const a = evaluateMatch(EXAM_DATA.part2.ex5.matchA, exId);
-      const b = evaluateMatch(EXAM_DATA.part2.ex5.matchB, exId);
+      const a = evaluateMatch(EXAM_SETS[currentSet].part2.ex5.matchA, exId);
+      const b = evaluateMatch(EXAM_SETS[currentSet].part2.ex5.matchB, exId);
       stats = { total: a.total + b.total, correct: a.correct + b.correct, answered: a.answered + b.answered };
     } else if (exId === 'p2_ex10') {
-      const a = evaluateMatch(EXAM_DATA.part2.ex10.matchRabbits, exId);
-      const b = evaluateMatch(EXAM_DATA.part2.ex10.matchClouds, exId);
+      const a = evaluateMatch(EXAM_SETS[currentSet].part2.ex10.matchRabbits, exId);
+      const b = evaluateMatch(EXAM_SETS[currentSet].part2.ex10.matchClouds, exId);
       stats = { total: a.total + b.total, correct: a.correct + b.correct, answered: a.answered + b.answered };
     } else if (exId === 'p2_ex12') {
       const rows = state.answers.ex12;
@@ -1064,7 +1117,7 @@
           }
         }
         if (ok) stats.correct += 1;
-        if (show && rowEl) {
+        if (state.submitted && rowEl) {
           rowEl.querySelectorAll('input').forEach((inp) => {
             inp.classList.remove('input-ok', 'input-err');
             inp.classList.add(ok ? 'input-ok' : 'input-err');
@@ -1073,7 +1126,7 @@
       });
     } else if (exId === 'p3_geo1') {
       refreshGeo1Buttons();
-      const subs = EXAM_DATA.part3.geo1.subQuestions;
+      const subs = EXAM_SETS[currentSet].part3.geo1.subQuestions;
       stats.total = subs.length;
       subs.forEach((s) => {
         const chosen = (state.answers.geo1[s.id] || []).slice().sort();
@@ -1086,11 +1139,11 @@
       stats.total = 1;
       const chosen = state.answers.mcq[exId];
       if (chosen) stats.answered = 1;
-      if (chosen === EXAM_DATA.part3.geo2.answer) stats.correct = 1;
+      if (chosen === EXAM_SETS[currentSet].part3.geo2.answer) stats.correct = 1;
     } else if (exId === 'p3_geo3') {
-      stats = evaluateMatch(EXAM_DATA.part3.geo3.matchShapes, exId);
+      stats = evaluateMatch(EXAM_SETS[currentSet].part3.geo3.matchShapes, exId);
     } else if (exId === 'p3_word') {
-      const items = EXAM_DATA.part3.wordPictures.items;
+      const items = EXAM_SETS[currentSet].part3.wordPictures.items;
       stats.total = items.length;
       items.forEach((pic) => {
         const cur = state.answers.picProblems[pic.id] || {};
@@ -1102,13 +1155,13 @@
         const expr = `${Number(cur.a)}${cur.op === '–' ? '-' : cur.op}${Number(cur.b)}=${Number(cur.c)}`;
         const ok = filled && pic.accepted.includes(expr);
         if (ok) stats.correct += 1;
-        if (show) {
+        if (state.submitted) {
           pCard.querySelectorAll('input, select').forEach((elItem) => {
             elItem.classList.remove('input-ok', 'input-err');
             elItem.classList.add(ok ? 'input-ok' : 'input-err');
           });
           if (!ok) {
-            hintEl.innerHTML = `<span class="ans-hint">Đáp án gợi ý: ${pic.sample}</span>`;
+            hintEl.innerHTML = `<span class="ans-hint">Hãy xem lại câu này.</span>`;
           }
         }
       });
@@ -1121,11 +1174,10 @@
     card.classList.remove('state-correct', 'state-wrong');
     if (show) {
       card.classList.add(ok ? 'state-correct' : 'state-wrong');
-      let extra = '';
-      if (exId === 'p2_ex12' && !ok) extra = ' (Đáp án: 4 + 2 = 6; 2 + 4 = 6; 6 – 4 = 2; 6 – 2 = 4)';
-      if (exId === 'p3_geo2' && !ok) extra = ` (${EXAM_DATA.part3.geo2.explain})`;
       fbSlot.innerHTML = `<span class="feedback-msg ${ok ? 'ok' : 'err'}" style="margin-top:0;">${
-        ok ? '✓ Đúng hết rồi! Giỏi quá!' : `Đúng ${stats.correct}/${stats.total} ý.${extra}`
+        ok
+          ? '✓ Đúng hết rồi! Giỏi quá!'
+          : `Chưa đúng hết (${stats.correct}/${stats.total} ý). Hãy sửa lại và bấm kiểm tra lần nữa nhé!`
       }</span>`;
     } else {
       fbSlot.innerHTML = '';
@@ -1136,9 +1188,14 @@
 
   // --- Progress & Summary ---
   function computeAllStats() {
+    const currentSet = state.currentSet;
+    const part1 = EXAM_SETS[currentSet].part1;
+    const part2 = EXAM_SETS[currentSet].part2;
+    const part3 = EXAM_SETS[currentSet].part3;
+
     let p1Done = 0;
     let p1Correct = 0;
-    EXAM_DATA.part1.forEach((q) => {
+    part1.forEach((q) => {
       if (state.answers.mcq[q.id]) p1Done += 1;
       if (state.answers.mcq[q.id] === q.answer) p1Correct += 1;
     });
@@ -1176,13 +1233,13 @@
       if (r.answered === r.total && r.total > 0) p3ExDone += 1;
     });
 
-    const totalSub = EXAM_DATA.part1.length + p2SubTotal + p3SubTotal;
+    const totalSub = part1.length + p2SubTotal + p3SubTotal;
     const answeredSub = p1Done + p2SubAnswered + p3SubAnswered;
     const correctSub = p1Correct + p2SubCorrect + p3SubCorrect;
 
     return {
       p1Done,
-      p1Total: EXAM_DATA.part1.length,
+      p1Total: part1.length,
       p2ExDone,
       p2ExTotal: p2Ids.length,
       p3ExDone,
@@ -1205,10 +1262,32 @@
     document.getElementById('progressFill').style.width = `${pct}%`;
   }
 
+  function switchSet(setId) {
+    if (!EXAM_SETS[setId]) return;
+    state.currentSet = setId;
+    resetAnswersForCurrentSet();
+    saveState();
+
+    // Update UI buttons
+    document.querySelectorAll('.set-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.set === setId);
+    });
+    const label = document.getElementById('currentSetLabel');
+    if (label) {
+      label.innerHTML = `Đề đang làm: <strong>${SET_LABELS[setId]}</strong>`;
+    }
+
+    renderPart1();
+    renderPart2();
+    renderPart3();
+    updateProgress();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function submitExam() {
     state.submitted = true;
     saveState();
-    EXAM_DATA.part1.forEach((q) => refreshMcqCard(q));
+    EXAM_SETS[state.currentSet].part1.forEach((q) => refreshMcqCard(q));
     const s = computeAllStats();
     const score10 = s.totalSub ? ((s.correctSub / s.totalSub) * 10).toFixed(1) : '0.0';
     const numScore = Number(score10);
@@ -1230,7 +1309,7 @@
     const cls = state.studentClass.trim() || '1';
     document.getElementById('scoreTen').textContent = score10;
     document.getElementById('resultHeadline').textContent = headline;
-    document.getElementById('resultStudentInfo').textContent = `Học sinh: ${name} • Lớp: ${cls} • Thời gian: ${formatTime(state.elapsedSeconds)}`;
+    document.getElementById('resultStudentInfo').textContent = `Học sinh: ${name} • Lớp: ${cls} • Đề: ${SET_LABELS[state.currentSet]} • Thời gian: ${formatTime(state.elapsedSeconds)}`;
     document.getElementById('resultSummary').textContent = `Trả lời đúng ${s.correctSub} / ${s.totalSub} ý (${Math.round((s.correctSub / s.totalSub) * 100)}%).`;
     document.getElementById('resultStars').textContent = stars;
 
@@ -1241,23 +1320,8 @@
   }
 
   function resetExam() {
-    localStorage.removeItem(STORAGE_KEY);
-    state.submitted = false;
-    state.elapsedSeconds = 0;
-    state.answers = {
-      mcq: {},
-      inputs: {},
-      matches: {},
-      geo1: {},
-      ex12: [
-        { a: '', b: '', c: '' },
-        { a: '', b: '', c: '' },
-        { a: '', b: '', c: '' },
-        { a: '', b: '', c: '' },
-      ],
-      picProblems: {},
-    };
-    state.checkedExercises = {};
+    resetAnswersForCurrentSet();
+    saveState();
     document.getElementById('resultBanner').classList.add('hidden');
     renderPart1();
     renderPart2();
@@ -1301,7 +1365,7 @@
     const syncMode = () => {
       pBtn.classList.toggle('active', state.mode === 'practice');
       eBtn.classList.toggle('active', state.mode === 'exam');
-      EXAM_DATA.part1.forEach((q) => refreshMcqCard(q));
+      EXAM_SETS[state.currentSet].part1.forEach((q) => refreshMcqCard(q));
     };
     pBtn.addEventListener('click', () => {
       state.mode = 'practice';
@@ -1322,6 +1386,13 @@
       btn.addEventListener('click', () => {
         switchTab(btn.dataset.next);
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    // Set selector buttons
+    document.querySelectorAll('.set-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchSet(btn.dataset.set);
       });
     });
 
@@ -1355,6 +1426,15 @@
     switchTab(state.activeTab || 'part1');
     updateProgress();
     startTimer();
+
+    // Initialize set selector UI
+    document.querySelectorAll('.set-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.set === state.currentSet);
+    });
+    const label = document.getElementById('currentSetLabel');
+    if (label) {
+      label.innerHTML = `Đề đang làm: <strong>${SET_LABELS[state.currentSet]}</strong>`;
+    }
 
     if (state.submitted) {
       submitExam();
