@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ôn Tập Học Kỳ I - Môn Toán | Trường Tiểu Học Trần Đại Nghĩa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="exam-header">
+      <div class="header-badge">NĂM HỌC 2026 – 2027</div>
+      <p class="school-name">TRƯỜNG TIỂU HỌC TRẦN ĐẠI NGHĨA</p>
+      <h1 class="exam-title">KIỂM TRA &amp; ÔN TẬP HỌC KỲ I – MÔN TOÁN</h1>
+      <p class="exam-subtitle">Trang web làm bài trực tuyến có chấm điểm và đáp án chi tiết</p>
+
+      <div class="student-bar">
+        <label class="student-field">
+          <span>Họ và tên:</span>
+          <input type="text" id="studentName" placeholder="Nhập họ và tên học sinh..." autocomplete="name">
+        </label>
+        <label class="student-field student-field-small">
+          <span>Lớp:</span>
+          <input type="text" id="studentClass" placeholder="VD: 1A">
+        </label>
+        <div class="mode-toggle" role="group" aria-label="Chế độ làm bài">
+          <button type="button" class="mode-btn active" data-mode="practice" id="modePracticeBtn">
+            Luyện tập (Xem ngay)
+          </button>
+          <button type="button" class="mode-btn" data-mode="exam" id="modeExamBtn">
+            Thi thử (Chấm cuối bài)
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sticky Control Bar -->
+    <nav class="control-bar" aria-label="Điều hướng và tiến độ">
+      <div class="section-tabs" id="sectionTabs">
+        <button type="button" class="tab-btn active" data-target="part1">
+          Phần 1: Trắc nghiệm <span class="tab-count" id="countPart1">0/26</span>
+        </button>
+        <button type="button" class="tab-btn" data-target="part2">
+          Phần 2: Số học <span class="tab-count" id="countPart2">0/14</span>
+        </button>
+        <button type="button" class="tab-btn" data-target="part3">
+          Phần 3: Hình học &amp; Giải toán <span class="tab-count" id="countPart3">0/11</span>
+        </button>
+      </div>
+
+      <div class="control-actions">
+        <div class="timer-pill" title="Thời gian làm bài">
+          <span aria-hidden="true">⏱</span>
+          <span id="timerDisplay">00:00</span>
+        </div>
+        <button type="button" class="icon-btn" id="soundToggleBtn" title="Bật/Tắt âm thanh">
+          🔊
+        </button>
+        <button type="button" class="btn-secondary" id="resetBtn">
+          Làm lại
+        </button>
+        <button type="button" class="btn-primary" id="submitBtn">
+          Nộp bài &amp; Chấm điểm
+        </button>
+      </div>
+    </nav>
+
+    <!-- Progress Bar -->
+    <div class="overall-progress-wrap">
+      <div class="overall-progress-info">
+        <span>Tiến độ hoàn thành: <strong id="progressText">0 / 0 câu</strong></span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <!-- Result Banner (Hidden until submitted) -->
+    <section class="result-banner hidden" id="resultBanner" aria-live="polite">
+      <div class="result-left">
+        <div class="result-score-circle">
+          <span class="score-big" id="scoreTen">0.0</span>
+          <span class="score-label">điểm</span>
+        </div>
+        <div class="result-details">
+          <h2 id="resultHeadline">Kết quả bài làm</h2>
+          <p id="resultStudentInfo"></p>
+          <p id="resultSummary"></p>
+          <div class="result-stars" id="resultStars"></div>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button type="button" class="btn-secondary" id="reviewWrongBtn">Xem câu chưa đúng</button>
+        <button type="button" class="btn-primary" id="retryAfterResultBtn">Làm lại từ đầu</button>
+      </div>
+    </section>
+
+    <!-- Main Content Sections -->
+    <main class="exam-main">
+      <section id="part1" class="exam-section active">
+        <div class="section-intro">
+          <h2>Phần 1: Trắc nghiệm</h2>
+          <p>Chọn chữ cái đặt trước câu trả lời đúng nhất.</p>
+        </div>
+        <div id="part1Container" class="questions-grid"></div>
+        <div class="section-footer-nav">
+          <button type="button" class="btn-primary next-tab-btn" data-next="part2">
+            Tiếp tục: Phần 2 (Số học) →
+          </button>
+        </div>
+      </section>
+
+      <section id="part2" class="exam-section">
+        <div class="section-intro">
+          <h2>Phần 2: Tự luận – Số học</h2>
+          <p>Điền số, dấu thích hợp hoặc bấm để nối các cặp tương ứng.</p>
+        </div>
+        <div id="part2Container" class="exercises-stack"></div>
+        <div class="section-footer-nav">
+          <button type="button" class="btn-secondary next-tab-btn" data-next="part1">
+            ← Quay lại Phần 1
+          </button>
+          <button type="button" class="btn-primary next-tab-btn" data-next="part3">
+            Tiếp tục: Phần 3 (Hình học &amp; Giải toán) →
+          </button>
+        </div>
+      </section>
+
+      <section id="part3" class="exam-section">
+        <div class="section-intro">
+          <h2>Phần 3: Hình học &amp; Quan sát tranh viết phép tính</h2>
+          <p>Nhận dạng hình khối, đếm hình và viết phép tính phù hợp với tranh.</p>
+        </div>
+        <div id="part3Container" class="exercises-stack"></div>
+        <div class="section-footer-nav">
+          <button type="button" class="btn-secondary next-tab-btn" data-next="part2">
+            ← Quay lại Phần 2
+          </button>
+          <button type="button" class="btn-primary" id="bottomSubmitBtn">
+            Nộp bài &amp; Xem kết quả
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="exam-footer">
+      <p>Ôn tập Học kỳ I – Môn Toán Tiểu học • Trường Tiểu học Trần Đại Nghĩa (2026–2027)</p>
+    </footer>
+  </div>
+
+  <script defer src="svg-illustrations.js"></script>
+  <script defer src="exam-data.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
